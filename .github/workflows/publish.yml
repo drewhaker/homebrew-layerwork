@@ -1,0 +1,90 @@
+name: Publish Layerwork
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: publish-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      release: ${{ steps.version.outputs.release }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Scan for secrets and verify the publisher
+        run: |
+          bash scripts/setup-secrets.sh --install-only
+          bash scripts/check-secrets.sh history
+          python3 -B -m unittest discover -s scripts
+      - id: version
+        name: Check for a release request
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" = workflow_dispatch || "$BEFORE" =~ ^0+$ ]] ||
+             [[ "$GITHUB_EVENT_NAME" = push && "$(git diff --name-only "$BEFORE" HEAD -- VERSION)" = VERSION ]]; then
+            echo "release=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  publish:
+    needs: check
+    if: github.ref == 'refs/heads/main' && needs.check.outputs.release == 'true'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Validate the annotated tag and publish only its pinned formula
+        run: |
+          python3 -B scripts/publish.py
+          git add -- Formula/layerwork.rb
+          if git diff --cached --quiet; then
+            echo "This version is already published."
+            exit 0
+          fi
+          bash scripts/setup-secrets.sh --install-only
+          bash scripts/check-secrets.sh staged
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "Publish Layerwork $(cat VERSION)" -- Formula/layerwork.rb
+          git push origin HEAD:refs/heads/main
+
+  install:
+    name: Install on ${{ matrix.os }}
+    needs: publish
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    env:
+      HOMEBREW_NO_ANALYTICS: '1'
+      HOMEBREW_NO_INSTALL_CLEANUP: '1'
+      HOMEBREW_NO_INSTALL_UPGRADE: '1'
+      CARGO_BUILD_JOBS: '3'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Confirm a new user can install without running brew tap
+        run: |
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
+          fi
+          brew install drewhaker/layerwork/layerwork
+          test "$(layerwork --version)" = "$(cat VERSION)"
+          brew test drewhaker/layerwork/layerwork
