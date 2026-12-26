@@ -1,8 +1,14 @@
 class Layerwork < Formula
   desc "Design 3D prints, track revisions and prepare build plates for Bambu Studio"
   homepage "https://github.com/drewhaker/layerwork"
-  url "https://github.com/drewhaker/layerwork.git", tag: "0.15.0", revision: "beed3d661583af7439165159f45a34e0681165e0"
+  url "https://github.com/drewhaker/layerwork.git", tag: "0.16.0", revision: "eef5861c81fa303431e0aacc559436d0b40f4d70"
   license "Apache-2.0"
+
+  bottle do
+    root_url "https://github.com/drewhaker/layerwork/releases/download/0.16.0"
+    sha256 cellar: "/opt/homebrew/Cellar", arm64_sequoia: "650d932b73328101a8d60d11b5404dc555229d56e6034aac4459307e2ef2c085"
+    sha256 cellar: "/home/linuxbrew/.linuxbrew/Cellar", x86_64_linux: "32e14d64d25e09b55d7e580b51750c080e21a03e7fe1b66878e9ae8e96472575"
+  end
 
   depends_on "cmake" => :build
   depends_on "rust" => :build
