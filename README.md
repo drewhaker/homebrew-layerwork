@@ -14,7 +14,7 @@ brew install drewhaker/layerwork/layerwork
 layerwork --version
 ```
 
-The full formula name [selects this repository and trusts the formula](https://docs.brew.sh/Tap-Trust). Homebrew builds from a pinned Layerwork tag. The first installation may take several minutes.
+The full formula name [selects this repository and trusts the formula](https://docs.brew.sh/Tap-Trust). Starting with 0.16.0, the tap offers [prebuilt packages](https://docs.brew.sh/Bottles) for standard Homebrew installations on both platforms. If a compatible package is unavailable, Homebrew can build from the pinned source. A source build can take several minutes.
 
 ## Open the app
 
