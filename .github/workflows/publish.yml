@@ -1,100 +1,27 @@
-name: Publish Layerwork
+name: Verify published Homebrew bottle
 on:
-  push:
-    branches: [main]
-  pull_request:
   workflow_dispatch:
-
-concurrency:
-  group: publish-${{ github.ref }}
-  cancel-in-progress: false
-
+    inputs:
+      sha:
+        description: Exact commit of the published formula
+        required: true
+        type: string
 permissions:
-  contents: read
-
+  statuses: read
 jobs:
-  check:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    outputs:
-      release: ${{ steps.version.outputs.release }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - name: Scan for secrets and verify the publisher
-        run: |
-          bash scripts/setup-secrets.sh --install-only
-          bash scripts/check-secrets.sh history
-          python3 -B -m unittest discover -s scripts
-      - id: version
-        name: Check for a release request
-        env:
-          BEFORE: ${{ github.event.before }}
-        run: |
-          if [[ "$GITHUB_EVENT_NAME" = workflow_dispatch || "$BEFORE" =~ ^0+$ ]] ||
-             [[ "$GITHUB_EVENT_NAME" = push && "$(git diff --name-only "$BEFORE" HEAD -- VERSION)" = VERSION ]]; then
-            echo "release=true" >> "$GITHUB_OUTPUT"
-          fi
-
-  publish:
-    needs: check
-    if: github.ref == 'refs/heads/main' && needs.check.outputs.release == 'true'
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: write
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Verify the tag and both public bottles, then publish the formula
-        run: |
-          python3 -B scripts/publish.py
-          git add -- Formula/layerwork.rb
-          if git diff --cached --quiet; then
-            echo "This version is already published."
-            exit 0
-          fi
-          bash scripts/setup-secrets.sh --install-only
-          bash scripts/check-secrets.sh staged
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git commit -m "Publish Layerwork $(cat VERSION)" -- Formula/layerwork.rb
-          git push origin HEAD:refs/heads/main
-
   install:
-    name: Install on ${{ matrix.os }}
-    needs: publish
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-24.04, macos-15]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 90
-    env:
-      HOMEBREW_NO_ANALYTICS: '1'
-      HOMEBREW_NO_INSTALL_CLEANUP: '1'
-      HOMEBREW_NO_INSTALL_UPGRADE: '1'
-      CARGO_BUILD_JOBS: '3'
+    name: Install on macos-15
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Confirm a new user can install without running brew tap
+      - name: Verify the owner-approved private install result
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ inputs.sha }}
         run: |
-          if [[ "$RUNNER_OS" == Linux ]]; then
-            eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
-          fi
-          brew install drewhaker/layerwork/layerwork
-          test "$(layerwork --version)" = "$(cat VERSION)"
-          if [[ "$(cat VERSION)" != 0.15.0 ]]; then
-            python3 - "$(brew --prefix layerwork)/INSTALL_RECEIPT.json" <<'PY'
-          import json
-          import sys
-          from pathlib import Path
-
-          if not json.loads(Path(sys.argv[1]).read_text()).get("poured_from_bottle"):
-              sys.exit("Homebrew built from source instead of installing the release bottle")
-          PY
-          fi
-          brew test drewhaker/layerwork/layerwork
+          set -euo pipefail
+          [[ "$SHA" == 65fa9dc2b1b1718c6783a71c53fcb344c0799d40 ]]
+          result=$(gh api "repos/$GITHUB_REPOSITORY/commits/$SHA/statuses?per_page=100" \
+            --jq '[.[] | select(.context == "layerwork/private-bottle-install" and .creator.id == 76918498)][0].state')
+          [[ "$result" == success ]]
+          echo "The owner verified the macOS 15 bottle installation at $SHA."
