@@ -47,7 +47,7 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Validate the annotated tag and publish only its pinned formula
+      - name: Verify the tag and both public bottles, then publish the formula
         run: |
           python3 -B scripts/publish.py
           git add -- Formula/layerwork.rb
@@ -87,4 +87,14 @@ jobs:
           fi
           brew install drewhaker/layerwork/layerwork
           test "$(layerwork --version)" = "$(cat VERSION)"
+          if [[ "$(cat VERSION)" != 0.15.0 ]]; then
+            python3 - "$(brew --prefix layerwork)/INSTALL_RECEIPT.json" <<'PY'
+          import json
+          import sys
+          from pathlib import Path
+
+          if not json.loads(Path(sys.argv[1]).read_text()).get("poured_from_bottle"):
+              sys.exit("Homebrew built from source instead of installing the release bottle")
+          PY
+          fi
           brew test drewhaker/layerwork/layerwork
