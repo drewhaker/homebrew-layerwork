@@ -1,13 +1,13 @@
 class Layerwork < Formula
   desc "Design 3D prints, track revisions and prepare build plates for Bambu Studio"
   homepage "https://github.com/drewhaker/layerwork"
-  url "https://github.com/drewhaker/layerwork.git", tag: "0.16.0", revision: "eef5861c81fa303431e0aacc559436d0b40f4d70"
+  url "https://github.com/drewhaker/layerwork.git", tag: "0.16.1", revision: "17017e18f53bdbda50918bdf9089a85ac9c9eff4"
   license "Apache-2.0"
 
   bottle do
-    root_url "https://github.com/drewhaker/layerwork/releases/download/0.16.0"
-    sha256 cellar: "/opt/homebrew/Cellar", arm64_sequoia: "650d932b73328101a8d60d11b5404dc555229d56e6034aac4459307e2ef2c085"
-    sha256 cellar: "/home/linuxbrew/.linuxbrew/Cellar", x86_64_linux: "32e14d64d25e09b55d7e580b51750c080e21a03e7fe1b66878e9ae8e96472575"
+    root_url "https://github.com/drewhaker/layerwork/releases/download/0.16.1"
+    sha256 cellar: "/opt/homebrew/Cellar", arm64_sequoia: "d5c60e67afa0be867ca7f8db6ad43ed56d39f6f8191ce6d3a341e684e8d3065f"
+    sha256 cellar: "/home/linuxbrew/.linuxbrew/Cellar", x86_64_linux: "d95d2dc57695e4f036d4229cd34648a91634a968bb02853c0b434bbaad8efb7a"
   end
 
   depends_on "cmake" => :build
