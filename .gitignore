@@ -1,0 +1,9 @@
+.codegraph/
+.env
+.env.*
+*.pem
+*.key
+*.py[cod]
+__pycache__/
+.DS_Store
+/target/
